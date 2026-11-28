@@ -2049,11 +2049,11 @@ Kung nais mong mag-pre-qualify o kumuha ng libreng White Form, i-message mo si S
           const sFormattedIncome = sRawIncome ? ('PHP ' + Number(sRawIncome).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })) : 'N/A';
           drawField(sFormattedIncome, leftMargin, 461.28 - 3);
 
-          drawField('N/A', leftMargin, 442.47 - 3);
-          drawField('N/A', leftMargin, 423.88 - 3);
-          drawField('N/A', leftMargin, 405.07 - 3);
-          drawField('N/A', leftMargin, 386.27 - 3);
-          drawField('N/A', leftMargin, 367.67 - 3);
+          drawField(document.getElementById('spouseEmployer')?.value || 'N/A', leftMargin, 442.47 - 3);
+          drawField(document.getElementById('spouseWorkPlace')?.value || 'N/A', leftMargin, 423.88 - 3);
+          drawField(document.getElementById('spouseHrName')?.value || 'N/A', leftMargin, 405.07 - 3);
+          drawField(document.getElementById('spouseHrContact')?.value || 'N/A', leftMargin, 386.27 - 3);
+          drawField(document.getElementById('spouseHrEmail')?.value || 'N/A', leftMargin, 367.67 - 3);
         }
 
         // Signature Names & Date on Official Baseline (Line is at Y = 261.45 pt)
@@ -2101,18 +2101,42 @@ Kung nais mong mag-pre-qualify o kumuha ng libreng White Form, i-message mo si S
           color: textColor
         });
 
+        // Crop signature canvas tightly to ink strokes so blank padding doesn't shrink it on the PDF
+        function cropSigToPng(padCanvas) {
+          const pCtx = padCanvas.getContext('2d');
+          const w = padCanvas.width, h = padCanvas.height;
+          const d = pCtx.getImageData(0, 0, w, h).data;
+          let minX = w, minY = h, maxX = -1, maxY = -1;
+          for (let y = 0; y < h; y++) {
+            for (let x = 0; x < w; x++) {
+              if (d[(y * w + x) * 4 + 3] > 20) {
+                if (x < minX) minX = x;
+                if (x > maxX) maxX = x;
+                if (y < minY) minY = y;
+                if (y > maxY) maxY = y;
+              }
+            }
+          }
+          if (maxX < minX || maxY < minY) return padCanvas.toDataURL('image/png');
+          const cw = maxX - minX + 1, ch = maxY - minY + 1;
+          const tmp = document.createElement('canvas');
+          tmp.width = cw; tmp.height = ch;
+          tmp.getContext('2d').drawImage(padCanvas, minX, minY, cw, ch, 0, 0, cw, ch);
+          return tmp.toDataURL('image/png');
+        }
+
         // Embed Principal Signature PNG (Placed cleanly above the line, hovering naturally over the printed name)
         if (sigPads.principal.hasSignature) {
-          const pSigPng = sigPads.principal.canvas.toDataURL('image/png');
+          const pSigPng = cropSigToPng(sigPads.principal.canvas);
           const pImg = await pdfDoc.embedPng(pSigPng);
-          const maxW = 115;
-          const maxH = 32;
-          const scale = Math.min(maxW / pImg.width, maxH / pImg.height, 0.9);
+          const maxW = 130;
+          const maxH = 34;
+          const scale = Math.min(maxW / pImg.width, maxH / pImg.height, 0.45);
           const drawW = pImg.width * scale;
           const drawH = pImg.height * scale;
           page.drawImage(pImg, {
             x: 135.05 - (drawW / 2),
-            y: 261.45 + 7,
+            y: 261.45 + 9,
             width: drawW,
             height: drawH
           });
@@ -2120,16 +2144,16 @@ Kung nais mong mag-pre-qualify o kumuha ng libreng White Form, i-message mo si S
 
         // Embed Spouse Signature PNG (Placed cleanly above the line, hovering naturally over spouse printed name)
         if (isMarried && sigPads.spouse.hasSignature) {
-          const sSigPng = sigPads.spouse.canvas.toDataURL('image/png');
+          const sSigPng = cropSigToPng(sigPads.spouse.canvas);
           const sImg = await pdfDoc.embedPng(sSigPng);
-          const maxW = 115;
-          const maxH = 32;
-          const scale = Math.min(maxW / sImg.width, maxH / sImg.height, 0.9);
+          const maxW = 130;
+          const maxH = 34;
+          const scale = Math.min(maxW / sImg.width, maxH / sImg.height, 0.45);
           const drawW = sImg.width * scale;
           const drawH = sImg.height * scale;
           page.drawImage(sImg, {
             x: 311.8 - (drawW / 2),
-            y: 261.45 + 7,
+            y: 261.45 + 9,
             width: drawW,
             height: drawH
           });
@@ -2677,11 +2701,11 @@ Kung nais mong mag-pre-qualify o kumuha ng libreng White Form, i-message mo si S
           { text: document.getElementById('spousePagibigMid').value || 'N/A', x: 792, y: 1488, maxW: 900 },
           { text: formatDate(document.getElementById('spouseDob').value), x: 792, y: 1543, maxW: 900 },
           { text: sFormattedIncome, x: 792, y: 1597, maxW: 900 },
-          { text: 'N/A', x: 792, y: 1652, maxW: 900 },
-          { text: 'N/A', x: 792, y: 1707, maxW: 900 },
-          { text: 'N/A', x: 792, y: 1762, maxW: 900 },
-          { text: 'N/A', x: 792, y: 1817, maxW: 900 },
-          { text: 'N/A', x: 792, y: 1872, maxW: 900 }
+          { text: document.getElementById('spouseEmployer')?.value || 'N/A', x: 792, y: 1652, maxW: 900 },
+          { text: document.getElementById('spouseWorkPlace')?.value || 'N/A', x: 792, y: 1707, maxW: 900 },
+          { text: document.getElementById('spouseHrName')?.value || 'N/A', x: 792, y: 1762, maxW: 900 },
+          { text: document.getElementById('spouseHrContact')?.value || 'N/A', x: 792, y: 1817, maxW: 900 },
+          { text: document.getElementById('spouseHrEmail')?.value || 'N/A', x: 792, y: 1872, maxW: 900 }
         ];
 
         sFields.forEach(f => {
@@ -3303,7 +3327,7 @@ Kung nais mong mag-pre-qualify o kumuha ng libreng White Form, i-message mo si S
 
     function parseFlexibleDate(raw) {
       if (!raw) return null;
-      const clean = String(raw).trim().replace(/,/g, ' ').replace(/\s+/g, ' ');
+      const clean = String(raw).trim().replace(/[.,]/g, ' ').replace(/\s+/g, ' ');
       if (!clean || /^(N\/A|NONE|WALA|-)$/i.test(clean)) return null;
 
       // YYYY-MM-DD or YYYY/MM/DD
@@ -3428,18 +3452,18 @@ Kung nais mong mag-pre-qualify o kumuha ng libreng White Form, i-message mo si S
         if (k.includes('first name') || k.includes('given name') || k === 'pangalan') return 'firstName';
         if (k.includes('middle name') || k.includes('gitnang')) return 'middleName';
         if (k.includes('extension') || k.includes('suffix') || k.includes('ext')) return 'nameExt';
-        if (k.includes('date of birth') || k.includes('birth') || k === 'dob' || k.includes('kapanganakan')) return 'dob';
+        if (k.includes('date of birth') || k.includes('birthdate') || k.includes('birth') || k === 'dob' || k.includes('kapanganakan')) return 'dob';
         if (k.includes('gender') || k.includes('sex') || k.includes('kasarian')) return 'gender';
         if (k.includes('maiden')) return 'maidenName';
         if (k.includes('marital') || k.includes('civil')) return 'maritalStatus';
         if (k.includes('relationship')) return 'relation';
         if (k.includes('pag ibig') || k.includes('pagibig') || k.includes('mid')) return 'pagibigMid';
         if (k.includes('contact person') || k.includes('hr admin') || k.includes('hr name')) return 'hrName';
-        if (k.includes('employer hr contact') || k.includes('employer phone') || k.includes('hr contact')) return 'hrContact';
+        if (k.includes('employer hr contact') || k.includes('contact number of employer') || k.includes('employer phone') || k.includes('hr contact')) return 'hrContact';
         if (k.includes('employer hr email') || k.includes('employer email') || k.includes('hr email')) return 'hrEmail';
         if (k.includes('contact') || k.includes('mobile') || k.includes('phone') || k.includes('cell')) return 'contact';
         if (k.includes('email')) return 'email';
-        if (k.includes('employment category') || k.includes('category') || k.includes('kategorya')) return 'occType';
+        if (k.includes('employment category') || k.includes('occupation type') || k.includes('category') || k.includes('kategorya')) return 'occType';
         if (k.includes('employment status')) return 'empStatus';
         if (k.includes('place of work') || k.includes('workplace')) return 'workPlace';
         if (k.includes('source of income') || k.includes('job or business') || k.includes('occupation') || k.includes('trabaho')) return 'occupation';
@@ -3453,14 +3477,33 @@ Kung nais mong mag-pre-qualify o kumuha ng libreng White Form, i-message mo si S
         const line = rawLine.trim();
         if (!line) { lastKey = null; continue; }
         if (/^(ofw\s*)?(authorized\s*representative|attorney[-\s]*in[-\s]*fact|representative\s*details)/i.test(line)) { section = 'rep'; lastKey = null; continue; }
-        if (/^spouse\s*details/i.test(line)) { section = 'spouse'; lastKey = null; continue; }
+        if (/^(spouse\s*details|if\s*married\b)/i.test(line)) { section = 'spouse'; lastKey = null; continue; }
         if (/^applicant\s*details/i.test(line)) { section = 'applicant'; lastKey = null; continue; }
 
-        const m = line.match(/^[-•*]?\s*([^:]{2,70}?)\s*:\s*(.*)$/);
+        const m = line.match(/^[-•*]?\s*([^:]{2,90}?)\s*:\s*(.*)$/);
         if (m) {
-          const mapped = mapKey(m[1]);
+          let rawKeyPart = m[1];
+          let valPart = m[2].trim();
+
+          // Handle inline 12-digit MID pasted before the colon (e.g., "PAG-IBIG MID NUMBER121011223521 (SPOUSE IF MARRIED):")
+          const inlineMid = rawKeyPart.match(/(\d{12})/);
+          if (inlineMid && !valPart) {
+            valPart = inlineMid[1];
+          }
+
+          // Detect per-line "(SPOUSE IF MARRIED)" or "OF SPOUSE" even without section header
+          let targetSec = section;
+          if (/spouse/i.test(rawKeyPart)) targetSec = 'spouse';
+
+          const mapped = mapKey(rawKeyPart);
           if (mapped) {
-            result[section][mapped] = m[2].trim();
+            if (mapped === 'maritalStatus') valPart = normalizeMarital(valPart) || valPart.toUpperCase();
+            else if (mapped === 'gender') valPart = normalizeGender(valPart) || valPart.toUpperCase();
+            else if (mapped === 'occType') valPart = normalizeOccType(valPart, targetSec === 'spouse') || valPart.toUpperCase();
+            else if (mapped === 'empStatus') valPart = valPart.toUpperCase();
+            else if (mapped === 'income') valPart = parseIncomeNumber(valPart) || valPart;
+
+            result[targetSec][mapped] = valPart;
             lastKey = mapped;
             continue;
           }
