@@ -3443,15 +3443,16 @@ Kung nais mong mag-pre-qualify o kumuha ng libreng White Form, i-message mo si S
       const result = { applicant: {}, spouse: {}, rep: {} };
       let section = 'applicant';
       let lastKey = null;
+      let lastSec = 'applicant';
 
       function mapKey(rawKey) {
         const k = rawKey.toLowerCase().replace(/[^a-z0-9\s]/g, ' ').replace(/\s+/g, ' ').trim();
         if (k.includes('country') || k.includes('location abroad') || k.includes('bansa')) return 'country';
-        if (k === 'full name' || k === 'name' || k.includes('representative name')) return 'fullName';
+        if (k === 'full name' || k === 'name' || k.includes('representative name') || k.includes('rep full name')) return 'fullName';
         if (k.includes('last name') || k.includes('surname') || k.includes('apelyido')) return 'lastName';
         if (k.includes('first name') || k.includes('given name') || k === 'pangalan') return 'firstName';
         if (k.includes('middle name') || k.includes('gitnang')) return 'middleName';
-        if (k.includes('extension') || k.includes('suffix') || k.includes('ext')) return 'nameExt';
+        if (k.includes('extension') || k.includes('suffix') || /\bext\b/.test(k)) return 'nameExt';
         if (k.includes('date of birth') || k.includes('birthdate') || k.includes('birth') || k === 'dob' || k.includes('kapanganakan')) return 'dob';
         if (k.includes('gender') || k.includes('sex') || k.includes('kasarian')) return 'gender';
         if (k.includes('maiden')) return 'maidenName';
@@ -3459,14 +3460,14 @@ Kung nais mong mag-pre-qualify o kumuha ng libreng White Form, i-message mo si S
         if (k.includes('relationship')) return 'relation';
         if (k.includes('pag ibig') || k.includes('pagibig') || k.includes('mid')) return 'pagibigMid';
         if (k.includes('contact person') || k.includes('hr admin') || k.includes('hr name')) return 'hrName';
-        if (k.includes('employer hr contact') || k.includes('contact number of employer') || k.includes('employer phone') || k.includes('hr contact')) return 'hrContact';
-        if (k.includes('employer hr email') || k.includes('employer email') || k.includes('hr email')) return 'hrEmail';
+        if (k.includes('employer hr contact') || k.includes('contact number of employer') || k.includes('contact number s of employer') || k.includes('employer phone') || k.includes('hr contact')) return 'hrContact';
+        if (k.includes('employer hr email') || k.includes('email address of employer') || k.includes('email of employer') || k.includes('employer email') || k.includes('hr email')) return 'hrEmail';
         if (k.includes('contact') || k.includes('mobile') || k.includes('phone') || k.includes('cell')) return 'contact';
         if (k.includes('email')) return 'email';
         if (k.includes('employment category') || k.includes('occupation type') || k.includes('category') || k.includes('kategorya')) return 'occType';
         if (k.includes('employment status')) return 'empStatus';
         if (k.includes('place of work') || k.includes('workplace')) return 'workPlace';
-        if (k.includes('source of income') || k.includes('job or business') || k.includes('occupation') || k.includes('trabaho')) return 'occupation';
+        if (k.includes('source of income') || k.includes('job or business') || k.includes('occupation') || k.includes('designation') || k.includes('trabaho')) return 'occupation';
         if (k.includes('employer') || k.includes('company')) return 'employer';
         if (k.includes('gross monthly income') || k.includes('monthly income') || k.includes('income') || k.includes('salary') || k.includes('sahod')) return 'income';
         if (k.includes('address') || k.includes('tirahan')) return 'address';
@@ -3478,7 +3479,7 @@ Kung nais mong mag-pre-qualify o kumuha ng libreng White Form, i-message mo si S
         if (!line) { lastKey = null; continue; }
         if (/^(ofw\s*)?(authorized\s*representative|attorney[-\s]*in[-\s]*fact|representative\s*details)/i.test(line)) { section = 'rep'; lastKey = null; continue; }
         if (/^(spouse\s*details|if\s*married\b)/i.test(line)) { section = 'spouse'; lastKey = null; continue; }
-        if (/^applicant\s*details/i.test(line)) { section = 'applicant'; lastKey = null; continue; }
+        if (/^(principal\s*(beneficiary)?\s*details|applicant\s*details)/i.test(line)) { section = 'applicant'; lastKey = null; continue; }
 
         const m = line.match(/^[-•*]?\s*([^:]{2,90}?)\s*:\s*(.*)$/);
         if (m) {
@@ -3491,9 +3492,11 @@ Kung nais mong mag-pre-qualify o kumuha ng libreng White Form, i-message mo si S
             valPart = inlineMid[1];
           }
 
-          // Detect per-line "(SPOUSE IF MARRIED)" or "OF SPOUSE" even without section header
+          // Detect explicit target section from the literal key label regardless of line order
           let targetSec = section;
-          if (/spouse/i.test(rawKeyPart)) targetSec = 'spouse';
+          if (/spouse|asawa/i.test(rawKeyPart)) targetSec = 'spouse';
+          else if (/representative|\brep\b|ofw\s*country/i.test(rawKeyPart)) targetSec = 'rep';
+          else if (/principal|applicant/i.test(rawKeyPart)) targetSec = 'applicant';
 
           const mapped = mapKey(rawKeyPart);
           if (mapped) {
@@ -3505,11 +3508,12 @@ Kung nais mong mag-pre-qualify o kumuha ng libreng White Form, i-message mo si S
 
             result[targetSec][mapped] = valPart;
             lastKey = mapped;
+            lastSec = targetSec;
             continue;
           }
         }
         if (lastKey && !/^[-•*]/.test(line)) {
-          result[section][lastKey] = (result[section][lastKey] ? result[section][lastKey] + ' ' : '') + line;
+          result[lastSec][lastKey] = (result[lastSec][lastKey] ? result[lastSec][lastKey] + ' ' : '') + line;
         }
       }
       return result;
@@ -4444,10 +4448,11 @@ Kung nais mong mag-pre-qualify o kumuha ng libreng White Form, i-message mo si S
         if (!line) continue;
         const upper = line.toUpperCase();
 
-        // Section detection (expanded to catch more header variations)
-        if (/\[SPOUSE DETAILS/.test(upper) || /^SPOUSE\s*DETAILS/i.test(upper)) { section = 'spouse'; continue; }
-        if (/\[OFW COUNTRY/.test(upper) || /\[AUTHORIZED REPRESENTATIVE/.test(upper) || /^OFW\s*COUNTRY/i.test(upper) || /^AUTHORIZED\s*REPRESENTATIVE/i.test(upper)) { section = 'rep'; continue; }
-        if (/\[PRINCIPAL BENEFICIARY/.test(upper) || /^APPLICANT\s*DETAILS/i.test(upper) || /=== DECA GOLD/.test(upper)) { section = 'applicant'; continue; }
+        // Section detection (expanded to catch more header variations, never swallow key:value field lines)
+        const hasColonVal = /:\s*\S/.test(upper);
+        if (/\[SPOUSE DETAILS/.test(upper) || (!hasColonVal && /^SPOUSE\s*DETAILS/i.test(upper))) { section = 'spouse'; continue; }
+        if (/\[OFW COUNTRY/.test(upper) || /\[AUTHORIZED REPRESENTATIVE/.test(upper) || (!hasColonVal && (/^OFW\s*COUNTRY/i.test(upper) || /^AUTHORIZED\s*REPRESENTATIVE/i.test(upper)))) { section = 'rep'; continue; }
+        if (/\[PRINCIPAL BENEFICIARY/.test(upper) || /=== DECA GOLD/.test(upper) || (!hasColonVal && /^APPLICANT\s*DETAILS/i.test(upper))) { section = 'applicant'; continue; }
 
         const val = extractVal(line);
         if (!val) continue;
