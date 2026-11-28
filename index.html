@@ -1564,47 +1564,82 @@ Kung nais mong mag-pre-qualify o kumuha ng libreng White Form, i-message mo si S
       const pad = sigPads[key];
       if (!pad || !pad.ctx) return;
       const ctx = pad.ctx;
-      ctx.clearRect(0, 0, pad.canvas.width, pad.canvas.height);
+      const W = pad.canvas.width;
+      const H = pad.canvas.height;
+      ctx.clearRect(0, 0, W, H);
+
+      // Build the actual person's name from form fields for a realistic cursive signature
+      let fullName = '';
+      if (key === 'spouse') {
+        const sf = (document.getElementById('spouseFirstName')?.value || '').trim();
+        const ss = (document.getElementById('spouseSurname')?.value || '').trim();
+        fullName = (sf + ' ' + ss).trim();
+      } else {
+        const pf = (document.getElementById('firstName')?.value || '').trim();
+        const ps = (document.getElementById('surname')?.value || '').trim();
+        fullName = (pf + ' ' + ps).trim();
+      }
+      if (!fullName) fullName = 'Sample Signature';
+
+      // === PHASE 1: Draw the name in cursive script font, auto-sized to fit the pad ===
+      ctx.fillStyle = currentPenColor;
+      ctx.textBaseline = 'middle';
+      ctx.textAlign = 'center';
+
+      // Try cursive fonts in priority order
+      const cursiveFonts = [
+        'Dancing Script', 'Brush Script MT', 'Segoe Script', 'Lucida Handwriting',
+        'Comic Sans MS', 'Pacifico', 'cursive'
+      ];
+
+      // Auto-size: start large, shrink until it fits within 90% of canvas width
+      const maxTextW = W * 0.88;
+      const maxFontSize = 90;
+      const minFontSize = 28;
+      let fontSize = maxFontSize;
+      let chosenFont = cursiveFonts[cursiveFonts.length - 1];
+
+      // Find first available cursive font
+      for (const font of cursiveFonts) {
+        ctx.font = 'italic ' + maxFontSize + 'px ' + font;
+        const test = ctx.measureText('Mj');
+        // If font has a real width, it loaded (heuristic: not monospace fallback)
+        if (test.width > 0) {
+          chosenFont = font;
+          break;
+        }
+      }
+
+      // Scale down until the name fits
+      for (fontSize = maxFontSize; fontSize >= minFontSize; fontSize -= 2) {
+        ctx.font = 'italic ' + fontSize + 'px ' + chosenFont + ', cursive';
+        if (ctx.measureText(fullName).width <= maxTextW) break;
+      }
+
+      // Draw the cursive name centered vertically, slightly above center
+      const textY = H * 0.44;
+      ctx.font = 'italic ' + fontSize + 'px ' + chosenFont + ', cursive';
+      ctx.fillText(fullName, W / 2, textY);
+
+      // === PHASE 2: Subtle underline flourish ===
+      const textMetrics = ctx.measureText(fullName);
+      const textLeft = (W / 2) - (textMetrics.width / 2);
+      const textRight = (W / 2) + (textMetrics.width / 2);
+      const lineY = textY + fontSize * 0.42;
 
       ctx.strokeStyle = currentPenColor;
-      ctx.lineWidth = 5.0;
+      ctx.lineWidth = 2.2;
       ctx.lineCap = 'round';
-      ctx.lineJoin = 'round';
-      ctx.shadowColor = currentPenColor;
-      ctx.shadowBlur = 0.8;
-
-      // Realistic Executive Cursive Signature Flourish
       ctx.beginPath();
-      // Capital letter J ascending loop
-      ctx.moveTo(140, 160);
-      ctx.bezierCurveTo(110, 80, 190, 40, 220, 110);
-      ctx.bezierCurveTo(240, 160, 210, 210, 170, 220);
-      ctx.bezierCurveTo(140, 225, 130, 200, 160, 170);
-      
-      // Stem and upward hook
-      ctx.bezierCurveTo(230, 100, 280, 70, 310, 140);
-      
-      // Flowing cursive middle letters
-      ctx.bezierCurveTo(340, 170, 360, 120, 390, 145);
-      ctx.bezierCurveTo(420, 170, 440, 115, 470, 140);
-      ctx.bezierCurveTo(500, 165, 520, 105, 560, 135);
-      ctx.bezierCurveTo(600, 165, 630, 90, 680, 130);
+      ctx.moveTo(textLeft - 10, lineY);
+      ctx.bezierCurveTo(
+        textLeft + (textRight - textLeft) * 0.3, lineY + 6,
+        textLeft + (textRight - textLeft) * 0.7, lineY - 4,
+        textRight + 20, lineY + 2
+      );
+      // Small terminal tick
+      ctx.bezierCurveTo(textRight + 30, lineY - 4, textRight + 35, lineY - 8, textRight + 40, lineY - 12);
       ctx.stroke();
-
-      // Bold dynamic baseline flourish underline
-      ctx.beginPath();
-      ctx.lineWidth = 4.2;
-      ctx.moveTo(180, 195);
-      ctx.bezierCurveTo(360, 205, 560, 185, 780, 190);
-      ctx.bezierCurveTo(810, 190, 830, 180, 850, 175);
-      ctx.stroke();
-
-      // Signature terminal flourish dots
-      ctx.beginPath();
-      ctx.arc(810, 215, 3.5, 0, Math.PI * 2);
-      ctx.arc(840, 215, 3.5, 0, Math.PI * 2);
-      ctx.fillStyle = currentPenColor;
-      ctx.fill();
 
       pad.hasSignature = true;
       if (typeof updateRequiredFieldHighlights === 'function') {
@@ -2788,8 +2823,9 @@ Kung nais mong mag-pre-qualify o kumuha ng libreng White Form, i-message mo si S
         const strokeW = maxX - minX + 1;
         const strokeH = maxY - minY + 1;
 
-        // Proportional scale: strictly preserves natural size without expanding or distorting
-        const scale = Math.min(260 / strokeW, 64 / strokeH, 0.95);
+        // Proportional scale: fills the signature area properly without distorting
+        // Generous enough to make a cursive name or ink flourish clearly visible on the form
+        const scale = Math.min(320 / strokeW, 72 / strokeH, 1.3);
         const drawW = Math.round(strokeW * scale);
         const drawH = Math.round(strokeH * scale);
 
@@ -3204,7 +3240,7 @@ Kung nais mong mag-pre-qualify o kumuha ng libreng White Form, i-message mo si S
       "- Contact Number:\n" +
       "- Email Address:\n" +
       "- Employment Category:\n" +
-      "- Employment Status (Permanent/Regular, Contractual, Part-Time, Probationary):\n" +
+      "- Employment Status (Regular / Contractual / Part-Time):\n" +
       "- Employer's Business Name:\n" +
       "- Place of Work / Business:\n" +
       "- Source of Income / Job or Business:\n" +
@@ -3578,10 +3614,10 @@ Kung nais mong mag-pre-qualify o kumuha ng libreng White Form, i-message mo si S
         ctx.clearRect(0, 0, canvas.width, canvas.height);
 
         // Keep authentic natural proportions:
-        // Do not force-fill the box; scale naturally to look like a real human signature
-        const naturalMaxW = 420;
-        const naturalMaxH = 110;
-        const scale = Math.min(naturalMaxW / img.width, naturalMaxH / img.height, 1.25);
+        // Scale to fill the pad visibly while preserving aspect ratio
+        const naturalMaxW = 500;
+        const naturalMaxH = 140;
+        const scale = Math.min(naturalMaxW / img.width, naturalMaxH / img.height, 1.5);
         const drawW = Math.round(img.width * scale);
         const drawH = Math.round(img.height * scale);
         const drawX = Math.round((canvas.width - drawW) / 2);
@@ -4349,6 +4385,7 @@ Kung nais mong mag-pre-qualify o kumuha ng libreng White Form, i-message mo si S
 
     function parseWhiteFormPayload(raw) {
       // Parses the ALL-CAPS White Form payload format produced by /decahome whiteform
+      // Fully section-aware: routes all fields to applicant, spouse, or rep based on current section
       const result = { applicant: {}, spouse: {}, rep: {} };
       const lines = String(raw || '').replace(/\r/g, '').split('\n');
       let section = 'applicant';
@@ -4364,77 +4401,136 @@ Kung nais mong mag-pre-qualify o kumuha ng libreng White Form, i-message mo si S
         if (!line) continue;
         const upper = line.toUpperCase();
 
-        if (/\[SPOUSE DETAILS/.test(upper)) { section = 'spouse'; continue; }
-        if (/\[OFW COUNTRY/.test(upper) || /\[AUTHORIZED REPRESENTATIVE/.test(upper)) { section = 'rep'; continue; }
-        if (/\[PRINCIPAL BENEFICIARY/.test(upper)) { section = 'applicant'; continue; }
+        // Section detection (expanded to catch more header variations)
+        if (/\[SPOUSE DETAILS/.test(upper) || /^SPOUSE\s*DETAILS/i.test(upper)) { section = 'spouse'; continue; }
+        if (/\[OFW COUNTRY/.test(upper) || /\[AUTHORIZED REPRESENTATIVE/.test(upper) || /^OFW\s*COUNTRY/i.test(upper) || /^AUTHORIZED\s*REPRESENTATIVE/i.test(upper)) { section = 'rep'; continue; }
+        if (/\[PRINCIPAL BENEFICIARY/.test(upper) || /^APPLICANT\s*DETAILS/i.test(upper) || /=== DECA GOLD/.test(upper)) { section = 'applicant'; continue; }
 
         const val = extractVal(line);
         if (!val) continue;
 
         const u = upper;
-        if (u.startsWith('SURNAME:')) {
-          if (section === 'applicant') result.applicant.lastName = val;
-          else if (section === 'spouse') result.spouse.lastName = val;
-        } else if (u.startsWith('FIRST NAME:')) {
-          if (section === 'applicant') result.applicant.firstName = val;
-          else result.spouse.firstName = val;
-        } else if (u.startsWith('MIDDLE NAME:')) {
-          if (section === 'applicant') result.applicant.middleName = val;
-          else result.spouse.middleName = val;
-        } else if (u.startsWith('NAME EXTENSION')) {
-          if (section === 'applicant') result.applicant.nameExt = val;
-          else result.spouse.nameExt = val;
-        } else if (u.startsWith('DATE OF BIRTH:')) {
-          if (section === 'applicant') result.applicant.dob = val;
-          else result.spouse.dob = val;
-        } else if (u.startsWith('GENDER')) {
-          if (section === 'applicant') result.applicant.gender = val;
-          else result.spouse.gender = val;
-        } else if (u.startsWith('MAIDEN NAME')) {
-          if (section === 'applicant') result.applicant.maidenName = val;
-          else result.spouse.maidenName = val;
-        } else if (u.startsWith('MARITAL STATUS:')) {
-          result.applicant.maritalStatus = val;
-        } else if (u.startsWith('PAG-IBIG MEMBER?') || u.startsWith('PAG-IBIG MEMBER :')) {
+        const target = section === 'spouse' ? result.spouse : section === 'rep' ? result.rep : result.applicant;
+
+        // === SURNAME / LAST NAME ===
+        if (u.startsWith('SURNAME:') || u.startsWith('LAST NAME:')) {
+          target.lastName = val;
+        }
+        // === FIRST NAME ===
+        else if (u.startsWith('FIRST NAME:')) {
+          target.firstName = val;
+        }
+        // === MIDDLE NAME ===
+        else if (u.startsWith('MIDDLE NAME:')) {
+          target.middleName = val;
+        }
+        // === NAME EXTENSION ===
+        else if (u.startsWith('NAME EXTENSION')) {
+          target.nameExt = val;
+        }
+        // === DATE OF BIRTH ===
+        else if (u.startsWith('DATE OF BIRTH:') || u.startsWith('BIRTHDATE:') || u.startsWith('DOB:')) {
+          target.dob = val;
+        }
+        // === GENDER ===
+        else if (u.startsWith('GENDER')) {
+          target.gender = val;
+        }
+        // === MAIDEN NAME ===
+        else if (u.startsWith('MAIDEN NAME')) {
+          target.maidenName = val;
+        }
+        // === MARITAL STATUS (applicant only) ===
+        else if (u.startsWith('MARITAL STATUS:') || u.startsWith('CIVIL STATUS:')) {
+          result.applicant.maritalStatus = normalizeMarital(val) || val;
+        }
+        // === PAG-IBIG MEMBER (applicant only) ===
+        else if (u.startsWith('PAG-IBIG MEMBER?') || u.startsWith('PAG-IBIG MEMBER :') || u.startsWith('PAG-IBIG MEMBER:')) {
           result.applicant.pagibigMemberRaw = val;
-        } else if (u.startsWith('PAG-IBIG MID NUMBER:')) {
-          if (section === 'applicant') result.applicant.pagibigMid = val;
-          else result.spouse.pagibigMid = val;
-        } else if (u.startsWith('CONTACT NUMBER:') || u.startsWith('PERSONAL CONTACT')) {
-          if (section === 'applicant') result.applicant.contact = val;
-          else result.spouse.contact = val;
-        } else if (u.startsWith('EMAIL ADDRESS:') || u.startsWith('PERSONAL EMAIL')) {
-          if (section === 'applicant') result.applicant.email = val;
-          else result.spouse.email = val;
-        } else if (u.startsWith('PRESENT HOME ADDRESS:')) {
-          if (section === 'applicant') result.applicant.address = val;
-          else result.spouse.address = val;
-        } else if (u.startsWith("EMPLOYER'S BUSINESS NAME:")) {
-          result.applicant.employer = val;
-        } else if (u.startsWith('PLACE OF WORK/BUSINESS:')) {
-          result.applicant.workPlace = val;
-        } else if (u.startsWith('OCCUPATION / DESIGNATION')) {
-          result.applicant.occupation = val;
-        } else if (u.startsWith('EMPLOYMENT STATUS:')) {
-          result.applicant.empStatus = val;
-        } else if (u.startsWith('OCCUPATION TYPE') || u.startsWith('EMPLOYMENT CATEGORY')) {
-          if (section === 'applicant') result.applicant.occType = normalizeOccType(val, false) || val;
-          else result.spouse.occType = normalizeOccType(val, true) || val;
-        } else if (u.startsWith('BASIC MONTHLY INCOME') || u.startsWith('GROSS MONTHLY INCOME:')) {
-          if (section === 'applicant') result.applicant.income = parseIncomeNumber(val) || val;
-          else result.spouse.income = parseIncomeNumber(val) || val;
-        } else if (u.startsWith('SOURCE OF INCOME') || u.startsWith('SOURCE OF INCOME / JOB')) {
-          result.spouse.occupation = val;
-        } else if (u.startsWith('OFW COUNTRY / LOCATION')) {
+        }
+        // === PAG-IBIG MID NUMBER ===
+        else if (u.startsWith('PAG-IBIG MID NUMBER:') || u.startsWith('PAG-IBIG MID:') || u.startsWith('MID NUMBER:')) {
+          target.pagibigMid = val;
+        }
+        // === CONTACT NUMBER / PERSONAL CONTACT ===
+        else if (u.startsWith('CONTACT NUMBER:') || u.startsWith('PERSONAL CONTACT') || u.startsWith('MOBILE:') || u.startsWith('PHONE:')) {
+          target.contact = val;
+        }
+        // === EMAIL ADDRESS / PERSONAL EMAIL ===
+        else if (u.startsWith('EMAIL ADDRESS:') || u.startsWith('PERSONAL EMAIL') || u.startsWith('EMAIL:')) {
+          target.email = val;
+        }
+        // === PRESENT HOME ADDRESS ===
+        else if (u.startsWith('PRESENT HOME ADDRESS:') || u.startsWith('PRESENT ADDRESS:') || u.startsWith('HOME ADDRESS:') || u.startsWith('ADDRESS:')) {
+          target.address = val;
+        }
+        // === EMPLOYER'S BUSINESS NAME ===
+        else if (u.startsWith("EMPLOYER'S BUSINESS NAME:") || u.startsWith('EMPLOYER BUSINESS NAME:') || u.startsWith('EMPLOYER NAME:') || u.startsWith('COMPANY NAME:') || u.startsWith('EMPLOYER:')) {
+          target.employer = val;
+        }
+        // === PLACE OF WORK / BUSINESS ===
+        else if (u.startsWith('PLACE OF WORK') || u.startsWith('WORKPLACE:') || u.startsWith('WORK PLACE:') || u.startsWith('WORK ADDRESS:')) {
+          target.workPlace = val;
+        }
+        // === OCCUPATION / DESIGNATION / SOURCE OF INCOME / JOB ===
+        else if (u.startsWith('OCCUPATION / DESIGNATION') || u.startsWith('OCCUPATION:') || u.startsWith('JOB TITLE:') || u.startsWith('JOB:')) {
+          target.occupation = val;
+        }
+        else if (u.startsWith('SOURCE OF INCOME') || u.startsWith('SOURCE OF INCOME / JOB')) {
+          target.occupation = val;
+        }
+        // === EMPLOYMENT STATUS ===
+        else if (u.startsWith('EMPLOYMENT STATUS:')) {
+          target.empStatus = val;
+        }
+        // === OCCUPATION TYPE / EMPLOYMENT CATEGORY ===
+        else if (u.startsWith('OCCUPATION TYPE') || u.startsWith('EMPLOYMENT CATEGORY')) {
+          const isSpouse = section === 'spouse';
+          target.occType = normalizeOccType(val, isSpouse) || val;
+        }
+        // === GROSS MONTHLY INCOME / BASIC MONTHLY INCOME ===
+        else if (u.startsWith('BASIC MONTHLY INCOME') || u.startsWith('GROSS MONTHLY INCOME') || u.startsWith('MONTHLY INCOME:') || u.startsWith('INCOME:')) {
+          target.income = parseIncomeNumber(val) || val;
+        }
+        // === CONTACT PERSON (HR/ADMIN) ===
+        else if (u.startsWith('CONTACT PERSON') || u.startsWith('HR/ADMIN') || u.startsWith('HR CONTACT PERSON') || u.startsWith('EMPLOYER HR NAME') || u.startsWith('HR NAME:')) {
+          target.hrName = val;
+        }
+        // === EMPLOYER / HR CONTACT NUMBER ===
+        else if (u.startsWith('EMPLOYER / HR CONTACT') || u.startsWith('EMPLOYER/HR CONTACT') || u.startsWith('HR CONTACT NUMBER') || u.startsWith('HR PHONE:') || u.startsWith('HR CONTACT:')) {
+          target.hrContact = val;
+        }
+        // === EMPLOYER / HR EMAIL ===
+        else if (u.startsWith('EMPLOYER / HR EMAIL') || u.startsWith('EMPLOYER/HR EMAIL') || u.startsWith('HR EMAIL') || u.startsWith('EMPLOYER EMAIL:')) {
+          target.hrEmail = val;
+        }
+        // === OFW COUNTRY / LOCATION ABROAD ===
+        else if (u.startsWith('OFW COUNTRY') || u.startsWith('COUNTRY / LOCATION') || u.startsWith('COUNTRY:') || u.startsWith('LOCATION ABROAD:')) {
           result.rep.country = val;
-        } else if (u.startsWith('REPRESENTATIVE FULL NAME:')) {
+        }
+        // === REPRESENTATIVE FULL NAME ===
+        else if (u.startsWith('REPRESENTATIVE FULL NAME:') || u.startsWith('REP FULL NAME:') || u.startsWith('FULL NAME:') && section === 'rep') {
           result.rep.fullName = val;
-        } else if (u.startsWith('REPRESENTATIVE CONTACT')) {
+        }
+        // === RELATIONSHIP TO PRINCIPAL ===
+        else if (u.startsWith('RELATIONSHIP TO PRINCIPAL') || u.startsWith('RELATIONSHIP:') || u.startsWith('REP RELATIONSHIP') || u.startsWith('REPRESENTATIVE RELATIONSHIP')) {
+          result.rep.relation = val;
+        }
+        // === REPRESENTATIVE CONTACT ===
+        else if (u.startsWith('REPRESENTATIVE CONTACT') || u.startsWith('REP CONTACT')) {
           result.rep.contact = val;
-        } else if (u.startsWith('REPRESENTATIVE EMAIL')) {
+        }
+        // === REPRESENTATIVE EMAIL ===
+        else if (u.startsWith('REPRESENTATIVE EMAIL') || u.startsWith('REP EMAIL')) {
           result.rep.email = val;
-        } else if (u.startsWith('REPRESENTATIVE ADDRESS')) {
+        }
+        // === REPRESENTATIVE ADDRESS ===
+        else if (u.startsWith('REPRESENTATIVE ADDRESS') || u.startsWith('REP ADDRESS') || u.startsWith('REP HOME ADDRESS') || u.startsWith('REPRESENTATIVE HOME ADDRESS')) {
           result.rep.address = val;
+        }
+        // === FULL NAME (rep section only) ===
+        else if (u.startsWith('FULL NAME:') && section === 'rep') {
+          result.rep.fullName = val;
         }
       }
       return result;
