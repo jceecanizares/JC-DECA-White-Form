@@ -648,8 +648,8 @@
           <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-1 text-[11px]">
             <div class="p-2 rounded-xl bg-slate-800/70 border border-slate-700/60">
               <span class="text-slate-400 block font-medium">Lokal na Empleyado</span>
-              <span class="text-white font-bold">Sahod hanggang ₱34,685.83/mo</span>
-              <span class="text-[10px] text-slate-400 block mt-0.5">8th income decile limit (Pangasinan)</span>
+              <span class="text-white font-bold">Sahod hanggang ₱40,344.16/mo</span>
+              <span class="text-[10px] text-slate-400 block mt-0.5">8th income decile limit (Other Region / Pangasinan; NCR: ₱51,734.99)</span>
             </div>
             <div class="p-2 rounded-xl bg-emerald-950/40 border border-emerald-500/40">
               <span class="text-emerald-400 block font-medium">OFW (Land/Sea-Based)</span>
@@ -1970,8 +1970,8 @@ Kung nais mong mag-pre-qualify o kumuha ng libreng White Form, i-message mo si S
 
       if (val < 12648.11) {
         feedback.innerHTML = '<span class="text-amber-600 dark:text-amber-400 font-medium">Medyo mababa sa standard ₱12,648/mo; pwedeng magdagdag ng Co-Borrower (asawa/kapatid).</span>';
-      } else if (val > 34685.83) {
-        feedback.innerHTML = '<span class="text-rose-600 dark:text-rose-400 font-semibold">Higit sa Pangasinan 8th decile ceiling (₱34,685.83). Kung may NCR work, pasok hanggang ₱47,855.83.</span>';
+      } else if (val > 40344.16) {
+        feedback.innerHTML = '<span class="text-rose-600 dark:text-rose-400 font-semibold">Higit sa Other Region / Pangasinan 8th decile ceiling (₱40,344.16). Kung may NCR work, pasok hanggang ₱51,734.99.</span>';
       } else {
         feedback.innerHTML = '<span class="text-emerald-600 dark:text-emerald-400 font-semibold">&#10003; Pasok sa 4PH Income Qualification at Decile Ceiling!</span>';
       }
